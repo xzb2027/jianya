@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>JianYa.Core</RootNamespace>
+    <AssemblyName>JianYa.Core</AssemblyName>
+    <Version>2027.1.1</Version>
+    <FileVersion>2027.1.1.0</FileVersion>
+    <AssemblyVersion>2027.1.1.0</AssemblyVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>12.0</LangVersion>
+    <PlatformTarget>x64</PlatformTarget>
+    <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="JianYa.Smoke" />
+  </ItemGroup>
+
+</Project>

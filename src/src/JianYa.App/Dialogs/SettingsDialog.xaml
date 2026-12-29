@@ -1,0 +1,260 @@
+<Window x:Class="JianYa.App.Dialogs.SettingsDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="设置"
+        Width="780"
+        Height="640"
+        MinWidth="720"
+        MinHeight="600"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource Brush.Surface}"
+        Foreground="{DynamicResource Brush.Text}"
+        FontFamily="Segoe UI, Microsoft YaHei UI"
+        FontSize="13">
+    <Window.Resources>
+            <Style x:Key="ThemeCardItemStyle" TargetType="ListBoxItem">
+                <Setter Property="Margin" Value="0,0,8,8"/>
+                <Setter Property="Padding" Value="0"/>
+                <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ListBoxItem">
+                            <Border x:Name="CardBorder" Width="116" Padding="5" CornerRadius="9" BorderThickness="1"
+                                    Background="{DynamicResource Brush.Surface}" BorderBrush="{DynamicResource Brush.Line}">
+                                <ContentPresenter/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="CardBorder" Property="Background" Value="{DynamicResource Brush.Hover}"/>
+                                </Trigger>
+                                <Trigger Property="IsSelected" Value="True">
+                                    <Setter TargetName="CardBorder" Property="BorderBrush" Value="{DynamicResource Brush.Selected}"/>
+                                    <Setter TargetName="CardBorder" Property="BorderThickness" Value="2"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+        </Window.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="176"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- 方案 A：左分类 -->
+            <Border Grid.Column="0" Background="{DynamicResource Brush.Chrome}" BorderBrush="{DynamicResource Brush.Line}" BorderThickness="0,0,1,0">
+                <ListBox x:Name="CategoryList" BorderThickness="0" Background="Transparent"
+                         SelectionChanged="OnCategoryChanged" SelectedIndex="0">
+                    <ListBoxItem Content="常规" Padding="16,10"/>
+                    <ListBoxItem Content="解压" Padding="16,10"/>
+                    <ListBoxItem Content="压缩" Padding="16,10"/>
+                    <ListBoxItem Content="右键菜单" Padding="16,10"/>
+                    <ListBoxItem Content="文件关联" Padding="16,10"/>
+                </ListBox>
+            </Border>
+
+            <!-- 右内容 -->
+            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+                <Grid Margin="24,20,24,20">
+
+                    <StackPanel x:Name="PanelGeneral">
+                        <TextBlock Text="常规" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,16"/>
+
+                        <TextBlock Text="主题" Style="{StaticResource CaptionTextStyle}" Margin="0,0,0,4"/>
+                        <ListBox x:Name="ThemeList" Background="Transparent" BorderThickness="0"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                 ItemContainerStyle="{StaticResource ThemeCardItemStyle}"
+                                 SelectionMode="Single">
+                            <ListBox.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel Orientation="Horizontal"/>
+                                </ItemsPanelTemplate>
+                            </ListBox.ItemsPanel>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel>
+                                        <Border x:Name="NormalPreview" Height="70" CornerRadius="5" BorderThickness="1"
+                                                BorderBrush="{Binding BorderBrush}" Background="{Binding BgBrush}" ClipToBounds="True">
+                                            <Grid>
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="11"/>
+                                                    <RowDefinition Height="9"/>
+                                                    <RowDefinition Height="*"/>
+                                                    <RowDefinition Height="6"/>
+                                                </Grid.RowDefinitions>
+                                                <Border Grid.Row="0" Background="{Binding ChromeBrush}" BorderBrush="{Binding BorderBrush}" BorderThickness="0,0,0,1">
+                                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0">
+                                                        <Ellipse Width="3" Height="3" Fill="{Binding AccentBrush}" Margin="0,0,3,0"/>
+                                                        <Ellipse Width="3" Height="3" Fill="{Binding BorderBrush}" Margin="0,0,3,0"/>
+                                                        <Ellipse Width="3" Height="3" Fill="{Binding BorderBrush}"/>
+                                                    </StackPanel>
+                                                </Border>
+                                                <Border Grid.Row="1" Background="{Binding StatusBrush}" BorderBrush="{Binding BorderBrush}" BorderThickness="0,0,0,1">
+                                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0">
+                                                        <Border Width="12" Height="2" CornerRadius="1" Background="{Binding BorderBrush}" Margin="0,0,2,0"/>
+                                                        <Border Width="12" Height="2" CornerRadius="1" Background="{Binding BorderBrush}" Margin="0,0,2,0"/>
+                                                        <Border Width="12" Height="2" CornerRadius="1" Background="{Binding BorderBrush}"/>
+                                                    </StackPanel>
+                                                </Border>
+                                                <StackPanel Grid.Row="2" Background="{Binding BgBrush}" Margin="6,5,6,4">
+                                                    <Border Width="30" Height="4" CornerRadius="2" Background="{Binding AccentBrush}" HorizontalAlignment="Left" Margin="0,0,0,4"/>
+                                                    <Border Height="3" CornerRadius="1.5" Background="{Binding FgBrush}" Opacity="0.38" Margin="0,0,14,3"/>
+                                                    <Border Height="3" CornerRadius="1.5" Background="{Binding FgBrush}" Opacity="0.28" Margin="0,0,22,3"/>
+                                                    <Border Height="3" CornerRadius="1.5" Background="{Binding FgBrush}" Opacity="0.22" Margin="0,0,10,0"/>
+                                                </StackPanel>
+                                                <Border Grid.Row="3" Background="{Binding StatusBrush}" BorderBrush="{Binding BorderBrush}" BorderThickness="0,1,0,0"/>
+                                            </Grid>
+                                        </Border>
+                                        <Grid x:Name="FollowPreview" Height="70" Visibility="Collapsed">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition/>
+                                                <ColumnDefinition/>
+                                            </Grid.ColumnDefinitions>
+                                            <Border Grid.Column="0" Background="{Binding BgBrush}" BorderBrush="{Binding BorderBrush}"
+                                                    BorderThickness="1,1,0,1" CornerRadius="5,0,0,5" ClipToBounds="True">
+                                                <Grid>
+                                                    <Grid.RowDefinitions>
+                                                        <RowDefinition Height="11"/>
+                                                        <RowDefinition Height="*"/>
+                                                        <RowDefinition Height="6"/>
+                                                    </Grid.RowDefinitions>
+                                                    <Border Grid.Row="0" Background="{Binding ChromeBrush}" BorderBrush="{Binding BorderBrush}" BorderThickness="0,0,0,1"/>
+                                                    <StackPanel Grid.Row="1" Background="{Binding BgBrush}" Margin="5,4">
+                                                        <Border Width="22" Height="4" CornerRadius="2" Background="{Binding AccentBrush}" HorizontalAlignment="Left" Margin="0,0,0,4"/>
+                                                        <Border Height="3" CornerRadius="1.5" Background="{Binding FgBrush}" Opacity="0.32" Margin="0,0,4,3"/>
+                                                        <Border Height="3" CornerRadius="1.5" Background="{Binding FgBrush}" Opacity="0.22" Margin="0,0,12,0"/>
+                                                    </StackPanel>
+                                                    <Border Grid.Row="2" Background="{Binding StatusBrush}"/>
+                                                </Grid>
+                                            </Border>
+                                            <Border Grid.Column="1" Background="{Binding AltBgBrush}" BorderBrush="{Binding AltBorderBrush}"
+                                                    BorderThickness="0,1,1,1" CornerRadius="0,5,5,0" ClipToBounds="True">
+                                                <Grid>
+                                                    <Grid.RowDefinitions>
+                                                        <RowDefinition Height="11"/>
+                                                        <RowDefinition Height="*"/>
+                                                        <RowDefinition Height="6"/>
+                                                    </Grid.RowDefinitions>
+                                                    <Border Grid.Row="0" Background="{Binding AltChromeBrush}" BorderBrush="{Binding AltBorderBrush}" BorderThickness="0,0,0,1"/>
+                                                    <StackPanel Grid.Row="1" Background="{Binding AltBgBrush}" Margin="5,4">
+                                                        <Border Width="22" Height="4" CornerRadius="2" Background="{Binding AltAccentBrush}" HorizontalAlignment="Left" Margin="0,0,0,4"/>
+                                                        <Border Height="3" CornerRadius="1.5" Background="{Binding AltFgBrush}" Opacity="0.32" Margin="0,0,4,3"/>
+                                                        <Border Height="3" CornerRadius="1.5" Background="{Binding AltFgBrush}" Opacity="0.22" Margin="0,0,12,0"/>
+                                                    </StackPanel>
+                                                    <Border Grid.Row="2" Background="{Binding AltStatusBrush}"/>
+                                                </Grid>
+                                            </Border>
+                                        </Grid>
+                                        <TextBlock Text="{Binding Label}" HorizontalAlignment="Center" Margin="0,5,0,0" FontSize="12"
+                                                   Foreground="{DynamicResource Brush.Text}"/>
+                                    </StackPanel>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding IsFollow}" Value="True">
+                                            <Setter TargetName="NormalPreview" Property="Visibility" Value="Collapsed"/>
+                                            <Setter TargetName="FollowPreview" Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+
+                        <TextBlock Text="默认压缩格式" Style="{StaticResource CaptionTextStyle}" Margin="0,4,0,4"/>
+                        <ComboBox x:Name="DefaultFormatBox" Width="220" HorizontalAlignment="Left" Height="30">
+                            <ComboBoxItem Content="7z" Tag="7z"/>
+                            <ComboBoxItem Content="zip" Tag="zip"/>
+                        </ComboBox>
+
+                        <TextBlock Text="默认压缩等级" Style="{StaticResource CaptionTextStyle}" Margin="0,18,0,4"/>
+                        <ComboBox x:Name="LevelBox" Width="220" HorizontalAlignment="Left" Height="30"/>
+
+                        <TextBlock Text="默认分卷大小" Style="{StaticResource CaptionTextStyle}" Margin="0,18,0,4"/>
+                        <ComboBox x:Name="VolumeBox" Width="220" HorizontalAlignment="Left" Height="30"/>
+                        <TextBlock Margin="0,16,0,0" Foreground="{DynamicResource Brush.TextMuted}" TextWrapping="Wrap"
+                                   Text="压缩等级 5「标准」为主流默认等级。主题采用老版简记的七套配色（纯净素白、护眼米黄、淡豆沙绿、淡中国红、沉敛暗紫、深邃暗黑、墨绿护眼），也可跟随 Windows 系统（浅色用纯净素白，深色用深邃暗黑）。所有改动点右下角「保存」后才生效。"/>
+                        <TextBlock Margin="0,6,0,0" Foreground="{DynamicResource Brush.TextMuted}" TextWrapping="Wrap"
+                                   Text="模态框进度条采用当前主题的强调色，并保留上亮下深的立体高光效果。"/>
+
+                        <TextBlock Text="设置文件（安装在受保护目录时自动保存到当前用户配置目录）" Style="{StaticResource CaptionTextStyle}" Margin="0,18,0,4"/>
+                        <TextBlock x:Name="SettingsPathText" Foreground="{DynamicResource Brush.TextMuted}" TextWrapping="Wrap"/>
+                    </StackPanel>
+
+                    <StackPanel x:Name="PanelExtract" Visibility="Collapsed">
+                        <TextBlock Text="解压" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,16"/>
+
+                        <TextBlock Text="目标位置已有同名文件时" Style="{StaticResource CaptionTextStyle}" Margin="0,0,0,4"/>
+                        <ComboBox x:Name="OverwriteBox" Width="220" HorizontalAlignment="Left" Height="30">
+                            <ComboBoxItem Content="自动重命名" Tag="2"/>
+                            <ComboBoxItem Content="跳过" Tag="1"/>
+                            <ComboBoxItem Content="覆盖" Tag="0"/>
+                            <ComboBoxItem Content="仅较新时覆盖" Tag="3"/>
+                            <ComboBoxItem Content="逐项询问" Tag="4"/>
+                        </ComboBox>
+
+                        <CheckBox x:Name="KeepStructureCheck" Content="保留压缩包内的目录结构" Margin="0,18,0,0"/>
+                        <CheckBox x:Name="OpenFolderCheck" Content="解压完成后打开目标文件夹" Margin="0,10,0,0"/>
+                        <CheckBox x:Name="CompletionTipCheck" Content="解压完成后显示完成提示" Margin="0,10,0,0"/>
+                        <TextBlock Margin="0,10,0,0" Foreground="{DynamicResource Brush.TextMuted}" TextWrapping="Wrap"
+                                   Text="关闭「完成提示」后，解压成功时进度框会自动关闭；有错误时仍会停留并列出失败项。"/>
+                    </StackPanel>
+
+                    <StackPanel x:Name="PanelCompress" Visibility="Collapsed">
+                        <TextBlock Text="压缩" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,16"/>
+
+                        <CheckBox x:Name="EncryptNamesCheck" Content="7z 加密时同时加密文件名（勾选后不输入密码看不到包内清单）" Margin="0,0,0,0"/>
+                        <TextBlock Margin="0,10,0,0" Foreground="{DynamicResource Brush.TextMuted}" TextWrapping="Wrap"
+                                   Text="「并删除」不需要二次确认：压缩包写完后先回读逐条校验（条目数 + CRC），全部通过才把源文件移入回收站；任何一步不通过都保留源文件，可在资源管理器里还原。"/>
+                    </StackPanel>
+
+                    <StackPanel x:Name="PanelContext" Visibility="Collapsed">
+                        <TextBlock Text="系统右键菜单" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,10"/>
+                        <TextBlock Margin="0,0,0,12" Foreground="{DynamicResource Brush.TextMuted}" TextWrapping="Wrap"
+                                   Text="这里配置的是 Windows 资源管理器里的右键菜单（桌面、文件夹里右键文件或文件夹），不是简压窗口内的菜单。只写当前用户注册表，不需要管理员权限。"/>
+
+                        <CheckBox x:Name="HideMenuCheck" Content="隐藏菜单（资源管理器里全部不显示）" Margin="0,0,0,10"/>
+                        <CheckBox x:Name="CascadeCheck" Content="层叠菜单（收进「简压」父菜单）" Margin="0,0,0,10"/>
+
+                        <TextBlock Text="菜单项" Style="{StaticResource CaptionTextStyle}" Margin="0,2,0,6"/>
+                        <StackPanel x:Name="ContextItemsPanel"/>
+                        <TextBlock Margin="0,4,0,0" Foreground="{DynamicResource Brush.TextMuted}" TextWrapping="Wrap"
+                                   Text="文件右键显示全部勾选项；文件夹右键只显示压缩相关 5 项；文件夹空白处显示「新建压缩包（简压）…」。Windows 11 的经典菜单收在「显示更多选项」里。"/>
+                    </StackPanel>
+
+                    <StackPanel x:Name="PanelAssociations" Visibility="Collapsed">
+                        <TextBlock Text="文件关联" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,10"/>
+                        <TextBlock Margin="0,0,0,12" Foreground="{DynamicResource Brush.TextMuted}" TextWrapping="Wrap"
+                                   Text="勾选的格式登记为「用简压打开」（只写当前用户注册表，并登记到系统「默认应用」列表）。Windows 不允许程序直接改默认应用：若某个扩展名仍被系统「默认应用」锁定，请点下方按钮到系统设置里把它改成「简压」。取消勾选会撤销登记，不会改动系统原有程序。"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                            <Button Grid.Column="0" Content="全选并应用" Style="{StaticResource ToolButtonStyle}" Padding="12,5" Click="OnSelectAllAssocClick"/>
+                            <Button Content="打开系统默认应用设置" Style="{StaticResource ToolButtonStyle}" Padding="12,5" Margin="8,0,0,0" Click="OnOpenDefaultAppsClick"/>
+                        </StackPanel>
+                        <TextBlock x:Name="AssocStatusText" Margin="0,0,0,10"
+                                   Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap"
+                                   Text="点「全选并应用」一次登记全部格式；也可逐项勾选后点右下角保存。"/>
+                        <WrapPanel x:Name="AssocPanel"/>
+                    </StackPanel>
+                </Grid>
+            </ScrollViewer>
+        </Grid>
+
+        <!-- 底部按钮 -->
+        <Border Grid.Row="1" BorderBrush="{DynamicResource Brush.Line}" BorderThickness="0,1,0,0" Background="{DynamicResource Brush.Chrome}" Padding="16,12">
+            <Grid>
+                <Button Content="恢复默认" HorizontalAlignment="Left" Style="{StaticResource DialogButtonStyle}" Margin="0" Click="OnRestoreDefaultsClick"/>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Content="保存" IsDefault="True" Style="{StaticResource DialogButtonStyle}" Click="OnSaveClick"/>
+                    <Button Content="取消" IsCancel="True" Style="{StaticResource DialogButtonStyle}" Click="OnCancelClick"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

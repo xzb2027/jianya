@@ -1,0 +1,347 @@
+<Window x:Class="JianYa.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:JianYa.App.Controls"
+        Title="简压"
+        Width="1000"
+        Height="660"
+        MinWidth="760"
+        MinHeight="480"
+        AllowDrop="True"
+        DragEnter="OnDragOver"
+        Drop="OnDrop"
+        Background="{DynamicResource Brush.Surface}"
+        Foreground="{DynamicResource Brush.Text}"
+        FontFamily="Segoe UI, Microsoft YaHei UI"
+        FontSize="13"
+        PreviewKeyDown="OnWindowPreviewKeyDown">
+
+    <Window.Resources>
+        <!-- 超大图标：256px 系统大图标，显示 152px，名称居中换行 -->
+        <DataTemplate x:Key="EntryExtraLargeTemplate">
+            <StackPanel Width="176" Height="195" Margin="6,8" ToolTip="{Binding FullPath}">
+                <Image Source="{Binding Icon256}" Width="152" Height="152" HorizontalAlignment="Center" Stretch="Uniform"
+                       RenderOptions.BitmapScalingMode="HighQuality"/>
+                <TextBlock Text="{Binding DisplayName}" Margin="0,7,0,0" TextAlignment="Center" TextWrapping="Wrap"
+                           TextTrimming="CharacterEllipsis" MaxHeight="36"/>
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- 大图标：96px 图标，名称居中 -->
+        <DataTemplate x:Key="EntryLargeTemplate">
+            <StackPanel Width="126" Height="136" Margin="6,8" ToolTip="{Binding FullPath}">
+                <Image Source="{Binding Icon256}" Width="96" Height="96" HorizontalAlignment="Center" Stretch="Uniform"
+                       RenderOptions.BitmapScalingMode="HighQuality"/>
+                <TextBlock Text="{Binding DisplayName}" Margin="0,6,0,0" TextAlignment="Center" TextWrapping="Wrap"
+                           TextTrimming="CharacterEllipsis" MaxHeight="34"/>
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- 中图标：48px 图标 -->
+        <DataTemplate x:Key="EntryMediumTemplate">
+            <StackPanel Width="106" Height="87" Margin="6,7" ToolTip="{Binding FullPath}">
+                <Image Source="{Binding Icon256}" Width="48" Height="48" HorizontalAlignment="Center" Stretch="Uniform"
+                       RenderOptions.BitmapScalingMode="HighQuality"/>
+                <TextBlock Text="{Binding DisplayName}" Margin="0,5,0,0" TextAlignment="Center" TextWrapping="Wrap"
+                           TextTrimming="CharacterEllipsis" MaxHeight="34"/>
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- 小图标：32px 图标 -->
+        <DataTemplate x:Key="EntrySmallTemplate">
+            <StackPanel Width="88" Height="68" Margin="5,6" ToolTip="{Binding FullPath}">
+                <Image Source="{Binding Icon48}" Width="32" Height="32" HorizontalAlignment="Center" Stretch="Uniform"
+                       RenderOptions.BitmapScalingMode="HighQuality"/>
+                <TextBlock Text="{Binding DisplayName}" Margin="0,4,0,0" TextAlignment="Center" TextWrapping="Wrap"
+                           TextTrimming="CharacterEllipsis" MaxHeight="32"/>
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- 列表：16px 图标 + 单行名称（竖向分列排列，横向滚动，对齐资源管理器） -->
+        <DataTemplate x:Key="EntryListTemplate">
+            <Grid Width="236" Height="24" Margin="4,1" ToolTip="{Binding FullPath}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="16"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Image Grid.Column="0" Source="{Binding Icon32}" Width="16" Height="16" VerticalAlignment="Center" Stretch="Uniform"
+                       RenderOptions.BitmapScalingMode="HighQuality"/>
+                <TextBlock Grid.Column="1" Text="{Binding DisplayName}" Margin="6,0,0,0" VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+            </Grid>
+        </DataTemplate>
+
+        <!-- 平铺：48px 图标在左，名称 + 大小/文件夹在右 -->
+        <DataTemplate x:Key="EntryTileTemplate">
+            <Grid Width="214" Height="56" Margin="6,5" ToolTip="{Binding FullPath}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="52"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Image Grid.Column="0" Source="{Binding Icon256}" Width="48" Height="48" VerticalAlignment="Top" Stretch="Uniform"
+                       RenderOptions.BitmapScalingMode="HighQuality"/>
+                <StackPanel Grid.Column="1" Margin="6,1,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding DisplayName}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="34"/>
+                    <TextBlock Text="{Binding TileInfoText}" Margin="0,3,0,0" FontSize="12" Opacity="0.72" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+
+        <!-- 内容：48px 图标在左，名称 + 大小 · 类型 · 修改时间 -->
+        <DataTemplate x:Key="EntryContentTemplate">
+            <Grid Width="372" Height="56" Margin="6,5" ToolTip="{Binding FullPath}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="52"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Image Grid.Column="0" Source="{Binding Icon256}" Width="48" Height="48" VerticalAlignment="Top" Stretch="Uniform"
+                       RenderOptions.BitmapScalingMode="HighQuality"/>
+                <StackPanel Grid.Column="1" Margin="6,1,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding ContentInfoText}" Margin="0,3,0,0" FontSize="12" Opacity="0.72" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+
+        <!-- 详细信息：名称列带 24px 系统图标（对标 Windows 11 资源管理器详细信息视图） -->
+        <DataTemplate x:Key="EntryNameCellTemplate">
+            <StackPanel Orientation="Horizontal" Margin="2,0,0,0" VerticalAlignment="Center">
+                <Image Source="{Binding Icon32}" Width="24" Height="24" VerticalAlignment="Center" Stretch="Uniform"
+                       RenderOptions.BitmapScalingMode="HighQuality"/>
+                <TextBlock Text="{Binding DisplayName}" Margin="8,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- 本地目录浏览：名称列 -->
+        <DataTemplate x:Key="LocalNameCellTemplate">
+            <StackPanel Orientation="Horizontal" Margin="2,0,0,0" VerticalAlignment="Center">
+                <Image Source="{Binding Icon}" Width="24" Height="24" VerticalAlignment="Center" Stretch="Uniform"
+                       RenderOptions.BitmapScalingMode="HighQuality"/>
+                <TextBlock Text="{Binding Name}" Margin="8,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- 包内条目右键菜单 -->
+        <ContextMenu x:Key="EntryContextMenu" x:Shared="False">
+            <MenuItem Header="打开" Click="OnCtxOpenClick"/>
+            <MenuItem Header="解压选中项…" Click="OnCtxExtractSelectedClick"/>
+            <Separator/>
+            <MenuItem Header="复制文件名" Click="OnCtxCopyNameClick"/>
+            <MenuItem Header="复制完整路径" Click="OnCtxCopyPathClick"/>
+            <Separator/>
+            <MenuItem Header="全选" InputGestureText="Ctrl+A" Click="OnCtxSelectAllClick"/>
+            <MenuItem Header="测试压缩包" Click="OnCtxTestClick"/>
+        </ContextMenu>
+
+        <!-- 本地文件右键菜单 -->
+        <ContextMenu x:Key="LocalContextMenu" x:Shared="False" Opened="OnLocalMenuOpened">
+            <MenuItem Header="打开" Click="OnLocalCtxOpenClick"/>
+            <MenuItem Header="用简压打开" Tag="openArchive" Click="OnLocalCtxOpenArchiveClick"/>
+            <Separator/>
+            <MenuItem Header="压缩选中项…" Click="OnLocalCtxCompressClick"/>
+            <MenuItem Header="复制路径" Click="OnLocalCtxCopyPathClick"/>
+            <MenuItem Header="在资源管理器中显示" Click="OnLocalCtxRevealClick"/>
+        </ContextMenu>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- 顶部按钮：新建 / 打开 / 解压到 / 测试 / 本地文件 / 设置 + 右侧筛选框 -->
+        <Border Grid.Row="0" Background="{DynamicResource Brush.Chrome}" BorderBrush="{DynamicResource Brush.Line}" BorderThickness="0,0,0,1" Padding="10,8">
+            <Grid>
+                <StackPanel Orientation="Horizontal">
+                    <Button Content="新建" Style="{StaticResource ToolButtonStyle}" Padding="18,6" Margin="0,0,6,0" Click="OnNewClick"/>
+                    <Button Content="打开" Style="{StaticResource ToolButtonStyle}" Padding="18,6" Margin="0,0,6,0" Click="OnOpenClick"/>
+                    <Button x:Name="ExtractToButton" Content="解压到" IsEnabled="False" Style="{StaticResource ToolButtonStyle}" Padding="18,6" Margin="0,0,6,0" Click="OnExtractToClick"/>
+                    <Button x:Name="TestButton" Content="测试" IsEnabled="False" Style="{StaticResource ToolButtonStyle}" Padding="18,6" Margin="0,0,6,0" Click="OnTestClick"/>
+                    <Button x:Name="LocalToggleButton" Content="本地文件" Style="{StaticResource ToolButtonStyle}" Padding="18,6" Margin="0,0,6,0" Click="OnLocalToggleClick"/>
+                    <Button Content="设置" Style="{StaticResource ToolButtonStyle}" Padding="18,6" Margin="0,0,6,0" Click="OnSettingsClick"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <TextBlock Text="筛选" VerticalAlignment="Center" Margin="0,0,6,0" Style="{StaticResource CaptionTextStyle}"/>
+                    <TextBox x:Name="FilterBox" Width="170" Height="28" VerticalContentAlignment="Center" IsEnabled="False"
+                             Style="{StaticResource FieldTextBoxStyle}"
+                             ToolTip="按名称筛选当前文件夹（Ctrl+F），按 Esc 清空"
+                             TextChanged="OnFilterTextChanged" PreviewKeyDown="OnFilterPreviewKeyDown"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- 当前压缩包信息条 -->
+        <Border x:Name="ArchiveBar" Grid.Row="1" Visibility="Collapsed" Background="{DynamicResource Brush.Surface}" BorderBrush="{DynamicResource Brush.Line}" BorderThickness="0,0,0,1" Padding="14,8">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Image x:Name="ArchiveIcon" Grid.Column="0" Width="32" Height="32"/>
+                <StackPanel Grid.Column="1" Margin="10,0,12,0" VerticalAlignment="Center">
+                    <TextBlock x:Name="ArchiveNameText" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock x:Name="ArchiveInfoText" Style="{StaticResource CaptionTextStyle}" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+                <Button Grid.Column="2" Content="关闭压缩包" Style="{StaticResource ToolButtonStyle}" VerticalAlignment="Center" Click="OnCloseArchiveClick"/>
+            </Grid>
+        </Border>
+
+        <!-- 内容区：顶部导航栏 + 下方视图 -->
+        <Grid Grid.Row="2">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <!-- 包内文件夹导航：返回 / 上一级 / 可点击路径栏 -->
+            <Border x:Name="NavBar" Grid.Row="0" Visibility="Collapsed"
+                    Background="{DynamicResource Brush.Surface}"
+                    BorderBrush="{DynamicResource Brush.Line}" BorderThickness="0,0,0,1" Padding="8,5">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Button x:Name="BackButton" Grid.Column="0" Content="← 返回" Style="{StaticResource ToolButtonStyle}"
+                            Padding="9,3" Margin="0,0,4,0" Click="OnBackClick"/>
+                    <Button x:Name="UpButton" Grid.Column="1" Content="↑ 上一级" Style="{StaticResource ToolButtonStyle}"
+                            Padding="9,3" Margin="0,0,8,0" Click="OnUpClick"/>
+                    <ScrollViewer Grid.Column="2" VerticalAlignment="Center"
+                                  HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                        <StackPanel x:Name="BreadcrumbPanel" Orientation="Horizontal" VerticalAlignment="Center"/>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+
+            <!-- 本地目录导航：上一级 / 刷新 / 路径框 -->
+            <Border x:Name="LocalNavBar" Grid.Row="0" Visibility="Collapsed"
+                    Background="{DynamicResource Brush.Surface}"
+                    BorderBrush="{DynamicResource Brush.Line}" BorderThickness="0,0,0,1" Padding="8,5">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Button x:Name="LocalUpButton" Grid.Column="0" Content="↑ 上一级" Style="{StaticResource ToolButtonStyle}"
+                            Padding="9,3" Margin="0,0,4,0" Click="OnLocalUpClick"/>
+                    <Button Grid.Column="1" Content="刷新" Style="{StaticResource ToolButtonStyle}"
+                            Padding="9,3" Margin="0,0,8,0" Click="OnLocalRefreshClick"/>
+                    <TextBox x:Name="LocalPathBox" Grid.Column="2" Height="26" VerticalContentAlignment="Center"
+                             Style="{StaticResource FieldTextBoxStyle}" KeyDown="OnLocalPathKeyDown"
+                             ToolTip="输入路径后回车跳转"/>
+                </Grid>
+            </Border>
+
+            <Grid Grid.Row="1">
+                <!-- 详细信息（默认）：右键表头可定制显示列，左键表头排序 -->
+                <ListView x:Name="EntryList" Visibility="Collapsed" Style="{StaticResource EntryListViewStyle}"
+                          SelectionMode="Extended"
+                          SelectionChanged="OnEntrySelectionChanged"
+                          ContextMenu="{StaticResource EntryContextMenu}"
+                          PreviewMouseRightButtonDown="OnEntryPreviewRightButtonDown"
+                          PreviewMouseRightButtonUp="OnEntryListPreviewRightClick"
+                          MouseDoubleClick="OnEntryDoubleClick">
+                    <ListView.View>
+                        <GridView x:Name="EntryGridView" AllowsColumnReorder="False" ColumnHeaderContainerStyle="{StaticResource EntryHeaderStyle}"/>
+                    </ListView.View>
+                </ListView>
+
+                <!-- 图标类视图：超大图标 / 大图标 / 中图标 / 小图标 / 平铺（虚拟化换行面板） -->
+                <ListBox x:Name="EntryIcons"
+                         Visibility="Collapsed"
+                         Style="{StaticResource EntryIconListStyle}"
+                         SelectionMode="Extended"
+                         SelectionChanged="OnEntrySelectionChanged"
+                         ContextMenu="{StaticResource EntryContextMenu}"
+                         PreviewMouseRightButtonDown="OnEntryPreviewRightButtonDown"
+                         MouseDoubleClick="OnEntryDoubleClick">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <controls:VirtualizingWrapPanel Orientation="Horizontal"/>
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                </ListBox>
+
+                <!-- 列表：16px 小图标，自顶向下分列，横向滚动 -->
+                <ListBox x:Name="EntryListMode"
+                         Visibility="Collapsed"
+                         Style="{StaticResource EntryIconListStyle}"
+                         SelectionMode="Extended"
+                         SelectionChanged="OnEntrySelectionChanged"
+                         ContextMenu="{StaticResource EntryContextMenu}"
+                         PreviewMouseRightButtonDown="OnEntryPreviewRightButtonDown"
+                         MouseDoubleClick="OnEntryDoubleClick"
+                         ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                         ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <controls:VirtualizingWrapPanel Orientation="Vertical"/>
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                </ListBox>
+
+                <!-- 内容：48px 图标 + 名称/类型/大小/时间 -->
+                <ListBox x:Name="EntryContent"
+                         Visibility="Collapsed"
+                         Style="{StaticResource EntryIconListStyle}"
+                         SelectionMode="Extended"
+                         SelectionChanged="OnEntrySelectionChanged"
+                         ContextMenu="{StaticResource EntryContextMenu}"
+                         PreviewMouseRightButtonDown="OnEntryPreviewRightButtonDown"
+                         MouseDoubleClick="OnEntryDoubleClick">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <controls:VirtualizingWrapPanel Orientation="Horizontal"/>
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                </ListBox>
+
+                <!-- 本地目录列表（本地文件模式） -->
+                <ListView x:Name="LocalList" Visibility="Collapsed" Style="{StaticResource EntryListViewStyle}"
+                          SelectionMode="Extended"
+                          SelectionChanged="OnLocalSelectionChanged"
+                          ContextMenu="{StaticResource LocalContextMenu}"
+                          PreviewMouseRightButtonDown="OnLocalPreviewRightButtonDown"
+                          MouseDoubleClick="OnLocalDoubleClick">
+                    <ListView.View>
+                        <GridView AllowsColumnReorder="False" ColumnHeaderContainerStyle="{StaticResource EntryHeaderStyle}">
+                            <GridViewColumn Header="名称" Width="420" CellTemplate="{StaticResource LocalNameCellTemplate}"/>
+                            <GridViewColumn Header="大小" Width="100" DisplayMemberBinding="{Binding SizeText}"/>
+                            <GridViewColumn Header="类型" Width="140" DisplayMemberBinding="{Binding TypeText}"/>
+                            <GridViewColumn Header="修改时间" Width="150" DisplayMemberBinding="{Binding ModifiedText}"/>
+                        </GridView>
+                    </ListView.View>
+                </ListView>
+
+                <!-- 默认空主界面 -->
+                <Border x:Name="EmptyPanel" Background="{DynamicResource Brush.Surface}">
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="24">
+                        <Image x:Name="EmptyIcon" Width="96" Height="96" HorizontalAlignment="Center"/>
+                        <TextBlock Text="把压缩包拖到这里，或点击下面的按钮打开" FontSize="15" HorizontalAlignment="Center" Margin="0,18,0,6"/>
+                        <TextBlock Text="支持 7z / zip / rar / tar / gz / bz2 / xz / zst / tgz / iso / pmfx / cab / wim / esd / vhd / 001 / apk / cbr / cbz / epub / jar / msi"
+                                   Style="{StaticResource CaptionTextStyle}" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"/>
+                        <Button Content="打开压缩包" Style="{StaticResource ToolButtonStyle}" Padding="22,8" Margin="0,20,0,0" HorizontalAlignment="Center" Click="OnOpenClick"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Grid>
+
+        <!-- 状态栏 -->
+        <Border Grid.Row="3" Background="{DynamicResource Brush.Chrome}" BorderBrush="{DynamicResource Brush.Line}" BorderThickness="0,1,0,0" Padding="12,5">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="StatusText" Grid.Column="0" Style="{StaticResource CaptionTextStyle}" VerticalAlignment="Center" Text="就绪" TextTrimming="CharacterEllipsis"/>
+                <Button x:Name="ViewButton" Grid.Column="1" Content="查看：详细信息 ▾" Style="{StaticResource ToolButtonStyle}" Padding="8,2" Click="OnViewButtonClick"/>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

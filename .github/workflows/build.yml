@@ -1,0 +1,81 @@
+name: 构建与发布
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: 检出源码
+        uses: actions/checkout@v4
+
+      - name: 安装 .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: 安装 MinGW-w64 与 7-Zip
+        shell: pwsh
+        run: |
+          choco install mingw 7zip -y --no-progress
+          'C:\ProgramData\mingw64\bin' | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+
+      - name: 安装 Inno Setup
+        shell: pwsh
+        run: |
+          $is = Join-Path $env:RUNNER_TEMP 'is.exe'
+          Invoke-WebRequest 'https://jrsoftware.org/download.php/is.exe' -OutFile $is
+          Start-Process $is -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-' -Wait
+          $cands = @(
+            'C:\Program Files (x86)\Inno Setup 7\ISCC.exe',
+            'C:\Program Files\Inno Setup 7\ISCC.exe',
+            'C:\Program Files (x86)\Inno Setup 6\ISCC.exe',
+            'C:\Program Files\Inno Setup 6\ISCC.exe'
+          )
+          $iscc = $cands | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+          if (-not $iscc) { throw '未找到 ISCC.exe（Inno Setup 安装失败）' }
+          $lang = Join-Path (Split-Path $iscc -Parent) 'Languages\ChineseSimplified.isl'
+          if (-not (Test-Path -LiteralPath $lang)) {
+            Invoke-WebRequest 'https://raw.githubusercontent.com/jrsoftware/issrc/main/Files/Languages/ChineseSimplified.isl' -OutFile $lang
+          }
+          "ISCC_EXE=$iscc" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+
+      - name: 读取版本号
+        shell: pwsh
+        run: |
+          $v = (Select-String -LiteralPath VERSION.txt -Pattern '\d{4}\.\d+\.\d+' | Select-Object -First 1).Matches[0].Value
+          "VER=$v" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+
+      - name: 构建（原生桥 + 应用 + 绿色版 + 安装包）
+        shell: pwsh
+        run: ./build.ps1 -WithInstaller
+
+      - name: 打包绿色版
+        shell: pwsh
+        run: |
+          $dir = 'dist/简压_v' + $env:VER + '_绿色版'
+          if (-not (Test-Path -LiteralPath $dir)) { throw "绿色版目录缺失：$dir" }
+          7z a -tzip ('dist/简压_v' + $env:VER + '_绿色版.zip') $dir | Out-Null
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: jianya-windows
+          path: |
+            dist/*.zip
+            releases/*.exe
+
+      - name: 发布 Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.zip
+            releases/*.exe
+          generate_release_notes: true

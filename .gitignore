@@ -1,0 +1,35 @@
+# 构建产物
+_build/
+dist/
+releases/
+testdata/
+_work/
+*.log
+
+# .NET
+bin/
+obj/
+*.user
+*.suo
+
+# 原生桥产物（由 build.ps1 用 g++ 生成）
+src/artifacts/*.dll
+artifacts/*.dll
+*.pdb
+
+# 安装包/中间件产物
+*.exe.bak
+
+# 密码与签名材料（绝对不入库）
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.bak
+key.properties
+
+# 编辑器
+.vs/
+.vscode/
+.idea/
+*.swp
