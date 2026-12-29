@@ -29,9 +29,7 @@ jobs:
       - name: 安装 Inno Setup
         shell: pwsh
         run: |
-          $is = Join-Path $env:RUNNER_TEMP 'is.exe'
-          Invoke-WebRequest 'https://jrsoftware.org/download.php/is.exe' -OutFile $is
-          Start-Process $is -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-' -Wait
+          choco install innosetup -y --no-progress
           $cands = @(
             'C:\Program Files (x86)\Inno Setup 7\ISCC.exe',
             'C:\Program Files\Inno Setup 7\ISCC.exe',
