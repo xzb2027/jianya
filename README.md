@@ -68,6 +68,10 @@ pwsh -ExecutionPolicy Bypass -File .\build.ps1 -RunSmoke -WithInstaller
 - 冒烟测试会清空源码目录下的 `testdata\`，不要与压力测试同时运行。
 - 最终交付形态：纯净源码 + 绿色包 + 安装包「三合一」。
 
+## 维护说明
+
+本项目为个人业余项目，无法及时回复反馈，敬请谅解。
+
 ## 许可证
 
 本项目以 MIT 许可发布，详见 [LICENSE](LICENSE)。
