@@ -5,6 +5,7 @@
 **[下载最新版](https://github.com/xzb2027/jianya/releases/latest)** · 安装包 `Jianya_v2027.1.2_Setup.exe` / 绿色版 `Jianya_v2027.1.2_Portable.zip`
 
 - **平台**：Windows 10/11 x64
+- **Code signing policy**：[签名政策（CODE_SIGNING_POLICY.md）](CODE_SIGNING_POLICY.md)
 - **内核**：7-Zip 官方 `7z.dll`（26.06 x64）
 - **界面**：C# WPF（.NET 8，自包含发布，无需另装运行时）
 - **主题**：简记 7 套配色 + 跟随系统
