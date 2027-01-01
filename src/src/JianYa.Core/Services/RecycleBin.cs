@@ -9,15 +9,27 @@ using Microsoft.Win32;
 
 namespace JianYa.Core.Services;
 
+/// <summary>界面删源操作的结果。</summary>
+public enum SourceDeleteOutcome
+{
+    /// <summary>源文件已移入回收站，或经用户在系统确认窗口确认后永久删除。</summary>
+    Completed,
+    /// <summary>用户在系统确认窗口中选择“否”或关闭窗口，源文件保持原位。</summary>
+    Cancelled,
+    /// <summary>删除失败或前置条件不允许，剩余源文件保持原位。</summary>
+    Failed,
+}
+
 /// <summary>
-/// 把文件/文件夹移入回收站（可恢复），不含任何永久删除降级：
-/// 1) 操作前硬校验：源路径必须全部在本机固定磁盘、NTFS、未启用 NoRecycleFiles 组策略、卷未设置 NukeOnDelete；
-///    任一项无法确认或明确禁用，直接拒绝并保留源文件；
-/// 2) 使用 IFileOperation + FOF_ALLOWUNDO | FOFX_RECYCLEONDELETE 在独立 STA 线程执行，只允许回收；
-/// 3) 系统拒绝/操作被中止/结束后仍有源文件残留时返回 false，源文件保留并给出原因；
-/// 4) 回收站容量硬闸：超过该卷回收站容量上限的项，IFileOperation + FOFX_RECYCLEONDELETE 会“成功”执行但直接永久删除
-///    （不弹确认、不进回收站，实测 5MB 上限卷上 5MB+64KB 的文件被静默永久删除）。因此执行前按
-///    「卷回收站上限 - 当前回收站占用」核对本批总大小，放不下就整批拒绝、源文件保持原位。
+/// 源文件回收/删除工具：
+/// 1) MoveToRecycleBin：严格“只回收”通道（冒烟测试与后台流程使用），不含任何永久删除降级；
+///    操作前硬校验源路径全部在本机固定磁盘、NTFS、未启用 NoRecycleFiles 组策略、卷未设置 NukeOnDelete，
+///    并使用 IFileOperation + FOF_ALLOWUNDO | FOFX_RECYCLEONDELETE 在独立 STA 线程只允许回收；
+/// 2) MoveToRecycleBinOrConfirmPermanentDelete：界面删源通道。整批能放进回收站时仍静默回收；
+///    回收站容量放不下时改走 SHFileOperationW（FOF_ALLOWUNDO | FOF_WANTNUKEWARNING，由 shell 自行决定是否回收），
+///    弹出 Windows 原生“删除文件”确认窗口（“该文件太大，无法放入回收站 / 是否要永久删除该文件?”），
+///    由用户选择永久删除或取消；取消时保留源文件且不产生额外应用提示；
+/// 3) 无论哪条通道，非固定磁盘/非 NTFS/策略禁用回收站/无法确认卷配置时都不删除，源文件保持原位。
 /// </summary>
 public static class RecycleBin
 {
@@ -25,10 +37,13 @@ public static class RecycleBin
     private const uint FOF_NOCONFIRMATION = 0x0010;
     private const uint FOF_ALLOWUNDO = 0x0040;
     private const uint FOF_NOERRORUI = 0x0400;
+    private const uint FOF_WANTNUKEWARNING = 0x4000;
     private const uint FOFX_RECYCLEONDELETE = 0x00080000;
     private const uint COINIT_APARTMENTTHREADED = 0x2;
     private const uint COINIT_DISABLE_OLE1DDE = 0x4;
     private const uint DriveFixed = 3;
+    private const uint FO_DELETE = 3;
+    private const int ERROR_CANCELLED = 1223;
 
     private const string FileOperationClsid = "3ad05575-8857-4850-9277-11b85bdb8e09";
     private static readonly Guid ShellItemIid = new("43826d1e-e718-42ee-bc55-a1e261c37bfe");
@@ -39,6 +54,19 @@ public static class RecycleBin
         public int cbSize;
         public long i64Size;
         public long i64NumItems;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct SHFILEOPSTRUCTW
+    {
+        public IntPtr hwnd;
+        public uint wFunc;
+        public IntPtr pFrom;
+        public IntPtr pTo;
+        public ushort fFlags;
+        [MarshalAs(UnmanagedType.Bool)] public bool fAnyOperationsAborted;
+        public IntPtr hNameMappings;
+        public IntPtr lpszProgressTitle;
     }
 
     [ComImport]
@@ -90,6 +118,9 @@ public static class RecycleBin
     private static extern int SHQueryRecycleBinW(string lpszRootPath, ref SHQUERYRBINFO pSHQueryRBInfo);
 
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    private static extern int SHFileOperationW(ref SHFILEOPSTRUCTW lpFileOp);
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
     private static extern int SHCreateItemFromParsingName(
         string pszPath, IntPtr pbcReserved, ref Guid riid, out IntPtr ppv);
 
@@ -110,6 +141,48 @@ public static class RecycleBin
     public static bool MoveToRecycleBin(IEnumerable<string> paths, out string? error)
     {
         error = null;
+        List<string>? list = PreparePaths(paths, out error);
+        if (list == null) return false;
+        if (list.Count == 0) return true;
+
+        // 容量硬闸：按卷核对「回收站上限 - 当前占用」是否放得下本批全部内容；放不下就拒绝并保留源文件，
+        // 不能交给系统（超限项会被静默永久删除）。
+        if (CheckRecycleBinCapacity(list, out error) != CapacityCheck.Fits) return false;
+
+        return MoveWithFileOperation(list, out error);
+    }
+
+    /// <summary>
+    /// 界面删源流程：容量足够时静默移入回收站；容量不足时调用 Windows 原生删除确认窗口
+    /// （“该文件太大，无法放入回收站 / 是否要永久删除该文件?”），由用户决定永久删除或取消。
+    /// 取消时保留源文件并返回 Cancelled，不生成应用自定义提示。
+    /// </summary>
+    public static SourceDeleteOutcome MoveToRecycleBinOrConfirmPermanentDelete(
+        IEnumerable<string> paths, IntPtr ownerWindow, out string? error)
+    {
+        error = null;
+        List<string>? list = PreparePaths(paths, out error);
+        if (list == null) return SourceDeleteOutcome.Failed;
+        if (list.Count == 0) return SourceDeleteOutcome.Completed;
+
+        CapacityCheck capacity = CheckRecycleBinCapacity(list, out error);
+        if (capacity == CapacityCheck.Unknown) return SourceDeleteOutcome.Failed;
+        if (capacity == CapacityCheck.Fits)
+        {
+            return MoveWithFileOperation(list, out error)
+                ? SourceDeleteOutcome.Completed
+                : SourceDeleteOutcome.Failed;
+        }
+
+        // 容量放不下：交给 Windows shell 自己展示原生“太大无法放入回收站 / 是否永久删除”窗口。
+        // 只有用户明确点“是”才会永久删除；“否”或关闭窗口时保持源文件原样。
+        error = null;
+        return DeleteWithSystemConfirmation(list, ownerWindow, out error);
+    }
+
+    private static List<string>? PreparePaths(IEnumerable<string> paths, out string? error)
+    {
+        error = null;
         var list = new List<string>();
         if (paths != null)
         {
@@ -118,14 +191,14 @@ public static class RecycleBin
                 if (!string.IsNullOrWhiteSpace(p)) list.Add(Path.GetFullPath(p));
             }
         }
-        if (list.Count == 0) return true;
+        if (list.Count == 0) return list;
 
         foreach (var p in list)
         {
             if (!File.Exists(p) && !Directory.Exists(p))
             {
                 error = "找不到要移入回收站的源文件：" + p;
-                return false;
+                return null;
             }
         }
 
@@ -135,18 +208,20 @@ public static class RecycleBin
             if (!EnsureRecycleSupported(p, out string? reason))
             {
                 error = reason;
-                return false;
+                return null;
             }
         }
-
-        // 容量硬闸：按卷核对「回收站上限 - 当前占用」是否放得下本批全部内容；放不下就拒绝并保留源文件，
-        // 不能交给系统（超限项会被静默永久删除）。
-        if (!EnsureRecycleBinHasSpace(list, out error)) return false;
-
-        return MoveWithFileOperation(list, out error);
+        return list;
     }
 
-    private static bool EnsureRecycleBinHasSpace(IReadOnlyList<string> list, out string? error)
+    private enum CapacityCheck
+    {
+        Fits,
+        Exceeds,
+        Unknown,
+    }
+
+    private static CapacityCheck CheckRecycleBinCapacity(IReadOnlyList<string> list, out string? error)
     {
         error = null;
         var byVolume = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
@@ -156,7 +231,7 @@ public static class RecycleBin
             if (root == null)
             {
                 error = "无法识别源文件所在磁盘，已保留源文件，请手动处理。";
-                return false;
+                return CapacityCheck.Unknown;
             }
             if (!byVolume.TryGetValue(root, out List<string>? bucket))
             {
@@ -172,27 +247,91 @@ public static class RecycleBin
             if (!capacity.HasValue)
             {
                 error = reason ?? "无法确认该磁盘的回收站容量，已保留源文件，请手动处理。";
-                return false;
+                return CapacityCheck.Unknown;
             }
             if (!TryGetRecycleBinInfo(pair.Value[0], out long usedBytes, out _))
             {
                 error = "无法读取回收站当前占用，已保留源文件，请手动处理。";
-                return false;
+                return CapacityCheck.Unknown;
             }
             if (!TryGetTotalSizeBytes(pair.Value, out long totalBytes, out string? sizeError))
             {
                 error = sizeError;
-                return false;
+                return CapacityCheck.Unknown;
             }
             if (totalBytes > capacity.Value || usedBytes > capacity.Value - totalBytes)
             {
                 error = "回收站空间不足（上限 " + FormatBytes(capacity.Value) + "，已用 " + FormatBytes(usedBytes) +
                         "，本次待回收 " + FormatBytes(totalBytes) +
                         "），无法保证只移入回收站，已保留源文件，请手动处理。";
-                return false;
+                return CapacityCheck.Exceeds;
             }
         }
-        return true;
+        return CapacityCheck.Fits;
+    }
+
+    private static SourceDeleteOutcome DeleteWithSystemConfirmation(
+        IReadOnlyList<string> list, IntPtr ownerWindow, out string? error)
+    {
+        error = null;
+        char[] multiSz = BuildMultiString(list);
+        GCHandle pinned = GCHandle.Alloc(multiSz, GCHandleType.Pinned);
+        try
+        {
+            var op = new SHFILEOPSTRUCTW
+            {
+                hwnd = ownerWindow,
+                wFunc = FO_DELETE,
+                pFrom = pinned.AddrOfPinnedObject(),
+                pTo = IntPtr.Zero,
+                // 只保留回收与“无法回收将永久删除”提醒；不能加 FOF_NOCONFIRMATION/FOF_SILENT，
+                // 否则原生确认窗口不会出现，超限项可能被静默永久删除。
+                fFlags = (ushort)(FOF_ALLOWUNDO | FOF_WANTNUKEWARNING),
+                lpszProgressTitle = IntPtr.Zero,
+            };
+
+            int rc = SHFileOperationW(ref op);
+            if (rc == ERROR_CANCELLED || op.fAnyOperationsAborted)
+            {
+                return SourceDeleteOutcome.Cancelled;
+            }
+            if (rc != 0)
+            {
+                error = "系统删除操作失败（错误码 " + rc.ToString(CultureInfo.InvariantCulture) +
+                        "），已保留剩余源文件。";
+                return SourceDeleteOutcome.Failed;
+            }
+            foreach (string path in list)
+            {
+                if (File.Exists(path) || Directory.Exists(path))
+                {
+                    error = "部分源文件仍未被删除，已保留剩余源文件。";
+                    return SourceDeleteOutcome.Failed;
+                }
+            }
+            return SourceDeleteOutcome.Completed;
+        }
+        catch (Exception ex)
+        {
+            error = "调用系统删除确认失败（" + ex.Message + "），已保留源文件。";
+            return SourceDeleteOutcome.Failed;
+        }
+        finally
+        {
+            pinned.Free();
+        }
+    }
+
+    private static char[] BuildMultiString(IReadOnlyList<string> paths)
+    {
+        var chars = new List<char>();
+        foreach (string path in paths)
+        {
+            chars.AddRange(path);
+            chars.Add('\0');
+        }
+        chars.Add('\0');
+        return chars.ToArray();
     }
 
     private static bool TryGetTotalSizeBytes(IReadOnlyList<string> paths, out long totalBytes, out string? error)

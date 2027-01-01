@@ -5,6 +5,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Interop;
 using JianYa.App.Dialogs;
 using JianYa.Core.Engine;
 using JianYa.Core.Jobs;
@@ -36,6 +37,9 @@ public sealed class OperationCoordinator
         _owner = owner;
         _autoCloseProgress = autoCloseProgress;
     }
+
+    private IntPtr OwnerWindowHandle
+        => _owner != null && _owner.IsVisible ? new WindowInteropHelper(_owner).Handle : IntPtr.Zero;
 
     public OperationState RunExtract(ExtractRequest request, string destination, bool deleteSource, bool openFolderAfter)
     {
@@ -115,10 +119,15 @@ public sealed class OperationCoordinator
                 // .001 分卷要连同 .002/.003… 一起回收，不能只删掉 .001。
                 IReadOnlyList<string> sourceParts = VolumeService.GetVolumeParts(request.ArchivePath);
                 if (sourceParts.Count == 0) sourceParts = new[] { request.ArchivePath };
-                if (!RecycleBin.MoveToRecycleBin(sourceParts, out string? recycleError))
+                SourceDeleteOutcome outcome = RecycleBin.MoveToRecycleBinOrConfirmPermanentDelete(
+                    sourceParts, OwnerWindowHandle, out string? deleteError);
+                if (outcome == SourceDeleteOutcome.Cancelled)
                 {
-                    AppLog.Warn("解压后回收源包失败：" + request.ArchivePath + "；" + recycleError);
-                    DialogHost.ShowMessage(_owner, "解压已完成，但源压缩包未移入回收站：" + (recycleError ?? "请手动处理。"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                    AppLog.Info("用户取消了永久删除，解压后的源压缩包已保留：" + request.ArchivePath);
+                }
+                else if (outcome == SourceDeleteOutcome.Failed)
+                {
+                    AppLog.Warn("解压后删除源包失败：" + request.ArchivePath + "；" + deleteError);
                 }
             }
             if (openFolderAfter || _settings.OpenFolderAfterExtract)
@@ -244,10 +253,15 @@ public sealed class OperationCoordinator
             }
             if (deleteAfterPaths.Count > 0)
             {
-                if (!RecycleBin.MoveToRecycleBin(deleteAfterPaths, out string? recycleError))
+                SourceDeleteOutcome outcome = RecycleBin.MoveToRecycleBinOrConfirmPermanentDelete(
+                    deleteAfterPaths, OwnerWindowHandle, out string? deleteError);
+                if (outcome == SourceDeleteOutcome.Cancelled)
                 {
-                    AppLog.Warn("压缩后回收源文件失败：" + string.Join(";", deleteAfterPaths) + "；" + recycleError);
-                    DialogHost.ShowMessage(_owner, "压缩已完成，但源文件未移入回收站：" + (recycleError ?? "请手动处理。"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                    AppLog.Info("用户取消了永久删除，压缩后的源文件已保留：" + string.Join(";", deleteAfterPaths));
+                }
+                else if (outcome == SourceDeleteOutcome.Failed)
+                {
+                    AppLog.Warn("压缩后删除源文件失败：" + string.Join(";", deleteAfterPaths) + "；" + deleteError);
                 }
             }
             if (openFolderAfter || _settings.OpenFolderAfterExtract)
