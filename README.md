@@ -2,7 +2,7 @@
 
 > Windows 本地压缩 / 解压工具：7-Zip 内核 + 自包含 WPF 界面。
 
-**[下载最新版](https://github.com/xzb2027/jianya/releases/latest)** · 安装包 `Jianya_v2027.1.1_Setup.exe` / 绿色版 `Jianya_v2027.1.1_Portable.zip`
+**[下载最新版](https://github.com/xzb2027/jianya/releases/latest)** · 安装包 `Jianya_v2027.1.2_Setup.exe` / 绿色版 `Jianya_v2027.1.2_Portable.zip`
 
 - **平台**：Windows 10/11 x64
 - **内核**：7-Zip 官方 `7z.dll`（26.06 x64）
@@ -54,7 +54,7 @@ pwsh -ExecutionPolicy Bypass -File .\build.ps1
 pwsh -ExecutionPolicy Bypass -File .\build.ps1 -RunSmoke -WithInstaller
 ```
 
-默认产物：`dist\简压_v2027.1.1_绿色版\简压.exe`（解压即用，整目录可拷走）；安装包产物：`releases\简压_v2027.1.1_安装包.exe`。详细步骤、参数、手动编译命令与常见问题见 [`编译指南.md`](编译指南.md)。
+默认产物：`dist\简压_v2027.1.2_绿色版\简压.exe`（解压即用，整目录可拷走）；安装包产物：`releases\简压_v2027.1.2_安装包.exe`。详细步骤、参数、手动编译命令与常见问题见 [`编译指南.md`](编译指南.md)。
 
 更多文档：[功能总览与目录说明](src/README.md) · [架构与 ABI 契约](src/docs/ARCHITECTURE.md) · [更新记录](docs/更新记录.md) · [界面会议记录](docs/界面会议记录.md) · [测试记录](docs/测试记录.md) · [压力测试记录](docs/压力测试记录.md)
 

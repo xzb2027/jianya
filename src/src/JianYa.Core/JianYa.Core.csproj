@@ -4,9 +4,9 @@
     <TargetFramework>net8.0</TargetFramework>
     <RootNamespace>JianYa.Core</RootNamespace>
     <AssemblyName>JianYa.Core</AssemblyName>
-    <Version>2027.1.1</Version>
-    <FileVersion>2027.1.1.0</FileVersion>
-    <AssemblyVersion>2027.1.1.0</AssemblyVersion>
+    <Version>2027.1.2</Version>
+    <FileVersion>2027.1.2.0</FileVersion>
+    <AssemblyVersion>2027.1.2.0</AssemblyVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <LangVersion>12.0</LangVersion>
