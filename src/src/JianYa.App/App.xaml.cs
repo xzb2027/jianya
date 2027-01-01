@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Threading;
 using JianYa.App.Services;
@@ -12,7 +13,19 @@ namespace JianYa.App;
 
 public partial class App : Application
 {
+    private const int PreferredAppModeAllowDark = 1;
     private bool _headless;
+
+    [DllImport("uxtheme.dll", EntryPoint = "#135")]
+    private static extern int SetPreferredAppMode(int appMode);
+
+    public App()
+    {
+        // 让本进程弹出的系统原生窗口（删源时的“删除文件”确认框、资源管理器风格公共对话框）跟随 Windows 深/浅色主题。
+        // 不调用时这类 Win32 窗口默认走浅色：系统是深色主题也会显示成一片白底。
+        // 旧版 Windows 没有这个 uxtheme 导出，失败直接忽略，不影响启动。
+        try { SetPreferredAppMode(PreferredAppModeAllowDark); } catch { }
+    }
 
     protected override void OnStartup(StartupEventArgs e)
     {

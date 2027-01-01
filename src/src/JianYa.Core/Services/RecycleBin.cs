@@ -5,6 +5,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.Win32;
 
 namespace JianYa.Core.Services;
@@ -20,14 +21,17 @@ public enum SourceDeleteOutcome
     Failed,
 }
 
+/// <summary>带错误信息的界面删源结果（异步 STA 通道使用）。</summary>
+public sealed record SourceDeleteResult(SourceDeleteOutcome Outcome, string? Error);
+
 /// <summary>
 /// 源文件回收/删除工具：
 /// 1) MoveToRecycleBin：严格“只回收”通道（冒烟测试与后台流程使用），不含任何永久删除降级；
 ///    操作前硬校验源路径全部在本机固定磁盘、NTFS、未启用 NoRecycleFiles 组策略、卷未设置 NukeOnDelete，
 ///    并使用 IFileOperation + FOF_ALLOWUNDO | FOFX_RECYCLEONDELETE 在独立 STA 线程只允许回收；
-/// 2) MoveToRecycleBinOrConfirmPermanentDelete：界面删源通道。整批能放进回收站时仍静默回收；
-///    回收站容量放不下时改走 SHFileOperationW（FOF_ALLOWUNDO | FOF_WANTNUKEWARNING，由 shell 自行决定是否回收），
-///    弹出 Windows 原生“删除文件”确认窗口（“该文件太大，无法放入回收站 / 是否要永久删除该文件?”），
+/// 2) MoveToRecycleBinOrConfirmPermanentDelete / ...Async：界面删源通道。整批能放进回收站时仍静默回收；
+///    回收站容量放不下时改走独立 STA 线程上的 SHFileOperationW（FOF_ALLOWUNDO | FOF_WANTNUKEWARNING，
+///    由 shell 自行决定是否回收），弹出 Windows 原生“删除文件”确认窗口并临时置顶，
 ///    由用户选择永久删除或取消；取消时保留源文件且不产生额外应用提示；
 /// 3) 无论哪条通道，非固定磁盘/非 NTFS/策略禁用回收站/无法确认卷配置时都不删除，源文件保持原位。
 /// </summary>
@@ -130,6 +134,39 @@ public static class RecycleBin
     [DllImport("ole32.dll")]
     private static extern void CoUninitialize();
 
+    private const uint SWP_NOSIZE = 0x0001;
+    private const uint SWP_NOMOVE = 0x0002;
+    private const uint SWP_SHOWWINDOW = 0x0040;
+    private const int SW_SHOW = 5;
+    private static readonly IntPtr HwndTopmost = new(-1);
+
+    private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    private static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsWindowVisible(IntPtr hWnd);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetClassNameW(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+
+    [DllImport("user32.dll")]
+    private static extern bool SetWindowPos(
+        IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
+
+    [DllImport("user32.dll")]
+    private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern bool BringWindowToTop(IntPtr hWnd);
+
     /// <summary>批量移入回收站。全部成功返回 true。</summary>
     public static bool MoveToRecycleBin(IEnumerable<string> paths)
         => MoveToRecycleBin(paths, out _);
@@ -178,6 +215,34 @@ public static class RecycleBin
         // 只有用户明确点“是”才会永久删除；“否”或关闭窗口时保持源文件原样。
         error = null;
         return DeleteWithSystemConfirmation(list, ownerWindow, out error);
+    }
+
+    /// <summary>
+    /// 界面删源流程的异步版本：在独立 STA 线程上完成准备、回收或系统确认；
+    /// 不占用调用线程（尤其是 WPF UI 线程），调用方可在等待期间用 DispatcherFrame 保持窗口正常绘制与响应。
+    /// 系统“删除文件”确认框会自动临时置顶并抢回前台，避免藏到主窗口下面。
+    /// </summary>
+    public static Task<SourceDeleteResult> MoveToRecycleBinOrConfirmPermanentDeleteAsync(
+        IEnumerable<string> paths, IntPtr ownerWindow)
+    {
+        var tcs = new TaskCompletionSource<SourceDeleteResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                SourceDeleteOutcome outcome = MoveToRecycleBinOrConfirmPermanentDelete(paths, ownerWindow, out string? error);
+                tcs.TrySetResult(new SourceDeleteResult(outcome, error));
+            }
+            catch (Exception ex)
+            {
+                tcs.TrySetResult(new SourceDeleteResult(SourceDeleteOutcome.Failed,
+                    "调用系统删除确认失败（" + ex.Message + "），已保留源文件。"));
+            }
+        });
+        thread.IsBackground = true;
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        return tcs.Task;
     }
 
     private static List<string>? PreparePaths(IEnumerable<string> paths, out string? error)
@@ -276,6 +341,15 @@ public static class RecycleBin
         error = null;
         char[] multiSz = BuildMultiString(list);
         GCHandle pinned = GCHandle.Alloc(multiSz, GCHandleType.Pinned);
+        // 不用 using 立即 Dispose：监控线程可能还没从 Wait 醒来，提前 Dispose 会让后台线程抛异常；
+        // 这里只 Set 通知退出，事件对象随监控线程结束后由 GC 回收。
+        var stopMonitor = new ManualResetEventSlim(false);
+        var monitor = new Thread(() => MonitorSystemDeleteDialog(ownerWindow, stopMonitor))
+        {
+            IsBackground = true,
+            Name = "JianYa.SystemDeleteDialogTopmost",
+        };
+        monitor.Start();
         try
         {
             var op = new SHFILEOPSTRUCTW
@@ -309,6 +383,7 @@ public static class RecycleBin
                     return SourceDeleteOutcome.Failed;
                 }
             }
+            NotifyItemsRemoved(list);
             return SourceDeleteOutcome.Completed;
         }
         catch (Exception ex)
@@ -318,8 +393,60 @@ public static class RecycleBin
         }
         finally
         {
+            stopMonitor.Set();
             pinned.Free();
         }
+    }
+
+    /// <summary>
+    /// 轮询等待系统“删除文件”确认窗口出现，出现后立即临时置顶并拉到前台。
+    /// Windows 11 的该窗口（OperationStatusWindow）即使 SHFILEOPSTRUCTW.hwnd 传了主窗口，也不会真正挂在主窗口下；
+    /// 不置顶时很容易被主窗口或其它窗口盖住。
+    /// </summary>
+    private static void MonitorSystemDeleteDialog(IntPtr ownerWindow, ManualResetEventSlim stopMonitor)
+    {
+        while (!stopMonitor.Wait(40))
+        {
+            IntPtr dialog = FindSystemDeleteDialog(ownerWindow);
+            if (dialog == IntPtr.Zero) continue;
+            try
+            {
+                ShowWindow(dialog, SW_SHOW);
+                SetWindowPos(dialog, HwndTopmost, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
+                SetForegroundWindow(dialog);
+                BringWindowToTop(dialog);
+            }
+            catch
+            {
+                // 置顶失败不影响系统确认流程本身
+            }
+            return;
+        }
+    }
+
+    private static IntPtr FindSystemDeleteDialog(IntPtr ownerWindow)
+    {
+        uint selfPid = (uint)Environment.ProcessId;
+        IntPtr found = IntPtr.Zero;
+        EnumWindows((hWnd, _) =>
+        {
+            if (hWnd == ownerWindow || !IsWindowVisible(hWnd)) return true;
+            var cls = new StringBuilder(64);
+            if (GetClassNameW(hWnd, cls, cls.Capacity) <= 0) return true;
+            string name = cls.ToString();
+            bool isOperationStatus = name.Equals("OperationStatusWindow", StringComparison.OrdinalIgnoreCase);
+            bool isClassicDialog = name.Equals("#32770", StringComparison.OrdinalIgnoreCase);
+            if (!isOperationStatus && !isClassicDialog) return true;
+            if (isClassicDialog)
+            {
+                // #32770 太通用，只接受本进程的窗口，避免误把其它程序的对话框置顶。
+                GetWindowThreadProcessId(hWnd, out uint pid);
+                if (pid != selfPid) return true;
+            }
+            found = hWnd;
+            return false;
+        }, IntPtr.Zero);
+        return found;
     }
 
     private static char[] BuildMultiString(IReadOnlyList<string> paths)
@@ -517,7 +644,17 @@ public static class RecycleBin
         thread.Start();
         thread.Join();  // 必须等操作真正结束再返回，避免后台继续删除但界面已报“已保留”
         error = threadError;
+        if (ok) NotifyItemsRemoved(list);
         return ok;
+    }
+
+    private static void NotifyItemsRemoved(IReadOnlyList<string> list)
+    {
+        foreach (string path in list)
+        {
+            ShellNotifier.NotifyDeleted(path);
+            ShellNotifier.NotifyDirectoryOf(path);
+        }
     }
 
     private static bool MoveOnSta(List<string> list, out string? error)

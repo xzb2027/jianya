@@ -1218,6 +1218,7 @@ public partial class MainWindow : Window
             case OperationState.Cancelled: StatusText.Text = "已取消解压"; break;
             case OperationState.Failed: StatusText.Text = "解压失败"; break;
         }
+        RefreshLocalViewIfNeeded();
         return Task.CompletedTask;
     }
 
@@ -1242,6 +1243,13 @@ public partial class MainWindow : Window
                 hashDialog.ShowDialog();
             }
         }
+        RefreshLocalViewIfNeeded();
+    }
+
+    /// <summary>操作完成时若正停留在「本地浏览」模式，立即重新读取当前目录，让新生成的压缩包/解压结果立刻出现。</summary>
+    private void RefreshLocalViewIfNeeded()
+    {
+        if (_localMode && Directory.Exists(_localPath)) LoadLocalDirectory(_localPath);
     }
 
     // ================================================================ 本地文件浏览

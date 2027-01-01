@@ -99,7 +99,9 @@ public static class ContextMenuService
             {
                 var single = new[] { (BackgroundNewId, BackgroundNewLabel) };
                 var onlyNew = new HashSet<string>(StringComparer.Ordinal) { BackgroundNewId };
-                WriteMenuSet(bg, single, onlyNew, cascade, exe, exeIcon, " \"%V\"");
+                // 空白处的新建项不属于文件右键的 10 个可勾选动作，不能被 EnabledContextItems 过滤掉；
+                // 这里用仅含 new_here 的启用集合，保证“隐藏菜单/层叠/平铺”之外始终保留新建压缩包入口。
+                WriteMenuSet(bg, single, onlyNew, cascade, exe, exeIcon, " \"%V\"", onlyNew);
             }
         }
 

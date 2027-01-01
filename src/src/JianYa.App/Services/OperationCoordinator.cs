@@ -2,10 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Interop;
+using System.Windows.Threading;
 using JianYa.App.Dialogs;
 using JianYa.Core.Engine;
 using JianYa.Core.Jobs;
@@ -40,6 +42,61 @@ public sealed class OperationCoordinator
 
     private IntPtr OwnerWindowHandle
         => _owner != null && _owner.IsVisible ? new WindowInteropHelper(_owner).Handle : IntPtr.Zero;
+
+    [DllImport("user32.dll")]
+    private static extern bool EnableWindow(IntPtr hWnd, bool bEnable);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsWindowEnabled(IntPtr hWnd);
+
+    /// <summary>
+    /// 在界面线程安全地完成删源（含系统“删除文件”确认框）：
+    /// 真正的回收/确认操作放到独立 STA 线程；WPF UI 线程只用 DispatcherFrame 继续泵消息，
+    /// 所以等待用户在系统框里点“是/否”期间主窗口仍正常绘制，不会死白或假死。
+    /// 等待期间禁用主窗口，防止重复触发任务；系统框由 RecycleBin 自动临时置顶并拉到前台。
+    /// </summary>
+    private SourceDeleteOutcome DeleteSourcesWithSystemDialog(IReadOnlyList<string> paths, out string? deleteError)
+    {
+        deleteError = null;
+        IntPtr owner = OwnerWindowHandle;
+        var dispatcher = Application.Current?.Dispatcher;
+        bool canPumpUi = dispatcher != null && dispatcher.CheckAccess();
+        bool disabledOwner = false;
+        try
+        {
+            if (canPumpUi && owner != IntPtr.Zero && IsWindowEnabled(owner))
+            {
+                EnableWindow(owner, false);
+                disabledOwner = true;
+            }
+
+            Task<SourceDeleteResult> task = RecycleBin.MoveToRecycleBinOrConfirmPermanentDeleteAsync(paths, owner);
+            if (!canPumpUi || task.IsCompleted)
+            {
+                SourceDeleteResult direct = task.GetAwaiter().GetResult();
+                deleteError = direct.Error;
+                return direct.Outcome;
+            }
+
+            var frame = new DispatcherFrame();
+            task.ContinueWith(_ =>
+            {
+                try { dispatcher!.BeginInvoke(DispatcherPriority.Normal, new Action(() => frame.Continue = false)); }
+                catch { frame.Continue = false; }
+            }, TaskScheduler.Default);
+            Dispatcher.PushFrame(frame);
+            SourceDeleteResult result = task.GetAwaiter().GetResult();
+            deleteError = result.Error;
+            return result.Outcome;
+        }
+        finally
+        {
+            if (disabledOwner && IsWindowEnabled(owner) == false)
+            {
+                try { EnableWindow(owner, true); } catch { }
+            }
+        }
+    }
 
     public OperationState RunExtract(ExtractRequest request, string destination, bool deleteSource, bool openFolderAfter)
     {
@@ -119,8 +176,7 @@ public sealed class OperationCoordinator
                 // .001 分卷要连同 .002/.003… 一起回收，不能只删掉 .001。
                 IReadOnlyList<string> sourceParts = VolumeService.GetVolumeParts(request.ArchivePath);
                 if (sourceParts.Count == 0) sourceParts = new[] { request.ArchivePath };
-                SourceDeleteOutcome outcome = RecycleBin.MoveToRecycleBinOrConfirmPermanentDelete(
-                    sourceParts, OwnerWindowHandle, out string? deleteError);
+                SourceDeleteOutcome outcome = DeleteSourcesWithSystemDialog(sourceParts, out string? deleteError);
                 if (outcome == SourceDeleteOutcome.Cancelled)
                 {
                     AppLog.Info("用户取消了永久删除，解压后的源压缩包已保留：" + request.ArchivePath);
@@ -134,6 +190,9 @@ public sealed class OperationCoordinator
             {
                 OpenFolder(destination);
             }
+            // 解压结果与删除源包都可能改变资源管理器视图，主动通知刷新（含新建顶层目录的父目录）
+            ShellNotifier.NotifyDirectoryUpdated(destination);
+            ShellNotifier.NotifyDirectoryOf(destination);
         }
         return state;
     }
@@ -253,8 +312,7 @@ public sealed class OperationCoordinator
             }
             if (deleteAfterPaths.Count > 0)
             {
-                SourceDeleteOutcome outcome = RecycleBin.MoveToRecycleBinOrConfirmPermanentDelete(
-                    deleteAfterPaths, OwnerWindowHandle, out string? deleteError);
+                SourceDeleteOutcome outcome = DeleteSourcesWithSystemDialog(deleteAfterPaths, out string? deleteError);
                 if (outcome == SourceDeleteOutcome.Cancelled)
                 {
                     AppLog.Info("用户取消了永久删除，压缩后的源文件已保留：" + string.Join(";", deleteAfterPaths));
@@ -269,6 +327,13 @@ public sealed class OperationCoordinator
                 string openPath = finalOutputs.Count > 0 ? finalOutputs[0] : request.OutputPath;
                 OpenFolder(Path.GetDirectoryName(openPath) ?? ".");
             }
+            // 新建/分卷压缩包及删源后的目录变化，主动通知资源管理器刷新，不必手动按 F5
+            foreach (string output in finalOutputs)
+            {
+                ShellNotifier.NotifyCreated(output);
+                ShellNotifier.NotifyDirectoryOf(output);
+            }
+            ShellNotifier.NotifyDirectoryOf(request.OutputPath);
         }
         else if (state == OperationState.CompletedWithErrors && deleteAfterPaths.Count > 0)
         {
