@@ -1,11 +1,11 @@
 ; 简压 Inno Setup 安装脚本（Inno Setup 7.x）
 ; 默认安装到 D:\简压；安装向导允许自选安装目录（含 C 盘任意目录，如 C:\Program Files\简压），
 ; 因此安装/卸载会请求管理员权限（UAC）。默认目录与构建产物仍不在 C 盘。
-; 路径全部以本脚本位置推导：<源码根>\src\installer\JianYa.iss；绿色版目录为 <源码根>\dist\简压_v2027.1.2-rc2_绿色版。
+; 路径全部以本脚本位置推导：<源码根>\src\installer\JianYa.iss；绿色版目录为 <源码根>\dist\简压_v2027.1.2_绿色版。
 ; 编译：ISCC.exe JianYa.iss  （或由源码根目录的 build.ps1 -WithInstaller 自动调用）
 
 #define MyAppName "简压"
-#define MyAppVersion "2027.1.2-rc2"
+#define MyAppVersion "2027.1.2"
 #define MyAppExeName "简压.exe"
 #define ProjectRoot ExtractFileDir(ExtractFileDir(ExtractFileDir(SourcePath)))
 #define InstallerDir AddBackslash(SourcePath)

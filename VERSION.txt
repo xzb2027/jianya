@@ -1,4 +1,4 @@
-简压 v2027.1.2-rc2（第 28 轮修复 RC）
+简压 v2027.1.2（第 28 轮）
 - 解压即用，整目录可拷走；配置保存在本目录 config\settings.json
 - 程序日志：config\logs\jianya.log（2 MB 轮转一份 .old，不记录密码）
 - 内核：7z.dll 26.06 (x64) + JianYa.Native.dll (ABI 2)
