@@ -2,7 +2,7 @@
 
 > Windows 本地压缩 / 解压工具：7-Zip 内核 + 自包含 WPF 界面。
 
-**[下载最新版](https://github.com/xzb2027/jianya/releases/latest)** · 安装包 `Jianya_v2027.1.2_Setup.exe` / 绿色版 `Jianya_v2027.1.2_Portable.zip`
+**[下载最新版](https://github.com/xzb2027/jianya/releases/latest)** · 安装包 `Jianya_v2027.1.2-rc1_Setup.exe` / 绿色版 `Jianya_v2027.1.2-rc1_Portable.zip`
 
 - **平台**：Windows 10/11 x64
 - **Windows 签名**：当前 Windows 产物未做 Authenticode 代码签名，SmartScreen 可能提示未知发布者。
@@ -51,11 +51,11 @@
 ```powershell
 # 在源码包根目录执行：编译原生桥 → 编译应用 → 自包含发布绿色版
 pwsh -ExecutionPolicy Bypass -File .\build.ps1
-# 可选：编译并跑冒烟（84 项）/ 压力（20 项）/ 生成安装包
+# 可选：编译并跑冒烟（86 项）/ 压力（20 项）/ 生成安装包
 pwsh -ExecutionPolicy Bypass -File .\build.ps1 -RunSmoke -WithInstaller
 ```
 
-默认产物：`dist\简压_v2027.1.2_绿色版\简压.exe`（解压即用，整目录可拷走）；安装包产物：`releases\简压_v2027.1.2_安装包.exe`。详细步骤、参数、手动编译命令与常见问题见 [`编译指南.md`](编译指南.md)。
+默认产物：`dist\简压_v2027.1.2-rc1_绿色版\简压.exe`（解压即用，整目录可拷走）；安装包产物：`releases\简压_v2027.1.2-rc1_安装包.exe`。详细步骤、参数、手动编译命令与常见问题见 [`编译指南.md`](编译指南.md)。
 
 更多文档：[功能总览与目录说明](src/README.md) · [架构与 ABI 契约](src/docs/ARCHITECTURE.md) · [更新记录](docs/更新记录.md) · [界面会议记录](docs/界面会议记录.md) · [测试记录](docs/测试记录.md) · [压力测试记录](docs/压力测试记录.md)
 
@@ -65,7 +65,7 @@ pwsh -ExecutionPolicy Bypass -File .\build.ps1 -RunSmoke -WithInstaller
 
 | 测试项 | 结果 | 说明 |
 | --- | --- | --- |
-| 冒烟测试 | 84 / 84 通过 | 主流程及第 24 轮新增/回归项 + 第 25 轮新增 3 项（OpenTempStore 临时目录、目标目录自身 junction、大小写冲突路径） |
+| 冒烟测试 | 86 / 86 通过 | 主流程及第 24 轮新增/回归项 + 第 25 轮新增 3 项（OpenTempStore 临时目录、目标目录自身 junction、大小写冲突路径） |
 | 压力测试 | 20 / 20 通过 | 20k 小文件、512MB 大文件、长时间循环等 |
 | 云主机破坏性测试 | 7 / 7 通过 | Linux 云主机隔离环境；受平台限制，Windows 专属原生破坏场景（7z.dll/WPF 进程级破坏、>4GB ZIP64 等）不在该轮范围内 |
 

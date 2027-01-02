@@ -1,6 +1,6 @@
 #requires -Version 7.0
 <#
-简压 v2027.1.2 一键编译脚本（源码包根目录）
+简压 v2027.1.2-rc1 一键编译脚本（源码包根目录）
 功能：编译原生桥 JianYa.Native.dll → 编译 WPF 应用 → 自包含发布绿色版目录；
       可选运行冒烟测试 / 压力测试、生成安装包。
 所有临时文件、缓存、产物均落在源码目录内（不写 C 盘）。
@@ -19,7 +19,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$version = '2027.1.2'
+$version = '2027.1.2-rc1'
 $root = $PSScriptRoot
 
 function Find-Tool {

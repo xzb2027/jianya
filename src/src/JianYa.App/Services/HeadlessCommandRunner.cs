@@ -66,8 +66,9 @@ internal sealed class HeadlessCommandRunner
                         DialogHost.ShowMessage(null, "找不到文件：" + first, MessageBoxButton.OK, MessageBoxImage.Warning);
                         return 0;
                     }
-                    string? common = CommonDirectory(existing);
-                    string dir = common ?? (Path.GetDirectoryName(TrimPath(existing[0])) ?? string.Empty);
+                    // 单源（含单个文件夹）放到源同级的父目录，不能默认落进待压缩文件夹内部；
+                    // 多选才用公共父目录。与右键「压缩为 zip / 7z」保持一致。
+                    string dir = CompressOutputPlanner.ResolveOutputDirectory(existing);
                     string baseName = existing.Count == 1 ? BaseNameOf(existing[0]) : FolderNameOf(dir);
                     ShowAdvancedCompressDialog(dir, existing, baseName);
                     return 0;
@@ -160,22 +161,10 @@ internal sealed class HeadlessCommandRunner
             deleteAfter = false;
         }
 
-        string? common = sources.Count == 1 ? null : CommonDirectory(sources);
-
         // 单源时包必须放在源「旁边」的父目录，不能放进源目录内部：
         // 压一个文件夹 → 包落到该文件夹里，既会造成包自包含，
         // 更会在「压缩并删除」时把刚写好的包连同源一起删掉（等于直接丢数据）。
-        string outDir;
-        if (sources.Count == 1)
-        {
-            string single = NormDir(sources[0]);
-            string? parent = Path.GetDirectoryName(single);
-            outDir = string.IsNullOrEmpty(parent) ? single : parent;
-        }
-        else
-        {
-            outDir = common ?? (Path.GetDirectoryName(TrimPath(sources[0])) ?? string.Empty);
-        }
+        string outDir = CompressOutputPlanner.ResolveOutputDirectory(sources);
 
         string baseName = sources.Count == 1 ? BaseNameOf(sources[0]) : FolderNameOf(outDir);
         if (string.IsNullOrWhiteSpace(baseName)) baseName = "新建压缩包";
@@ -201,42 +190,6 @@ internal sealed class HeadlessCommandRunner
     {
         if (string.IsNullOrEmpty(directory)) return string.Empty;
         return Path.GetFileName(TrimPath(directory));
-    }
-
-    /// <summary>规范化目录：去掉末尾分隔符，但盘符根目录保留（"D:\" 而不是 "D:"）。</summary>
-    private static string NormDir(string dir)
-    {
-        string full = Path.GetFullPath(dir);
-        string root = Path.GetPathRoot(full) ?? string.Empty;
-        if (full.Length <= root.Length) return full;
-        return TrimPath(full);
-    }
-
-    /// <summary>所有源（文件取父目录、文件夹取自身）的公共目录；没有公共目录时返回 null。</summary>
-    private static string? CommonDirectory(IReadOnlyList<string> paths)
-    {
-        var candidates = new List<string>();
-        foreach (string path in paths)
-        {
-            string full = Path.GetFullPath(TrimPath(path));
-            string? parent = Directory.Exists(full) ? full : Path.GetDirectoryName(full);
-            if (!string.IsNullOrEmpty(parent)) candidates.Add(NormDir(parent));
-        }
-        if (candidates.Count == 0) return null;
-
-        string common = candidates[0];
-        for (int i = 1; i < candidates.Count; i++)
-        {
-            string other = candidates[i];
-            while (!string.Equals(common, other, StringComparison.OrdinalIgnoreCase))
-            {
-                if (other.StartsWith(common + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) break;
-                string? up = Path.GetDirectoryName(common);
-                if (string.IsNullOrEmpty(up)) return null;
-                common = NormDir(up);
-            }
-        }
-        return Directory.Exists(common) ? common : null;
     }
 
     // ================================================================ 解压

@@ -69,6 +69,22 @@ internal static class Program
         rnd.NextBytes(blob);
         File.WriteAllBytes(Path.Combine(src, "sub", "b.bin"), blob);
         string expectedHelloHash = Sha(Path.Combine(src, "hello.txt"));
+
+        // 右键「高级压缩」默认输出目录：单文件夹必须落在父目录，不能落进待压缩文件夹内部
+        string advParent = Path.Combine(Root, "adv_parent");
+        string advFolder = Path.Combine(advParent, "待压缩文件夹");
+        string advSibling = Path.Combine(advParent, "另一个文件夹");
+        Directory.CreateDirectory(advFolder);
+        Directory.CreateDirectory(advSibling);
+        string advSingleDir = CompressOutputPlanner.ResolveOutputDirectory(new[] { advFolder });
+        Check("advanced compress single folder outputs to parent (not inside source)",
+            string.Equals(Path.GetFullPath(advSingleDir), Path.GetFullPath(advParent), StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(Path.GetFullPath(advSingleDir), Path.GetFullPath(advFolder), StringComparison.OrdinalIgnoreCase),
+            advSingleDir);
+        string advMultiDir = CompressOutputPlanner.ResolveOutputDirectory(new[] { advFolder, advSibling });
+        Check("advanced compress multi folders output to common parent",
+            string.Equals(Path.GetFullPath(advMultiDir), Path.GetFullPath(advParent), StringComparison.OrdinalIgnoreCase),
+            advMultiDir);
         string expectedBinHash = Sha(Path.Combine(src, "sub", "b.bin"));
 
         var engine = new NativeArchiveEngine();

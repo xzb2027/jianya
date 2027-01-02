@@ -47,7 +47,7 @@ jobs:
       - name: 读取版本号
         shell: pwsh
         run: |
-          $v = (Select-String -LiteralPath VERSION.txt -Pattern '\d{4}\.\d+\.\d+' | Select-Object -First 1).Matches[0].Value
+          $v = (Select-String -LiteralPath VERSION.txt -Pattern '\d{4}\.\d+\.\d+(?:-rc\d+)?' | Select-Object -First 1).Matches[0].Value
           "VER=$v" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
 
       - name: 构建（原生桥 + 应用 + 绿色版 + 安装包）
@@ -87,3 +87,4 @@ jobs:
             dist/Jianya_v*_Portable.zip
             releases/Jianya_v*_Setup.exe
           generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-rc') }}
