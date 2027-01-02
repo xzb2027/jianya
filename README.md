@@ -2,7 +2,7 @@
 
 > Windows 本地压缩 / 解压工具：7-Zip 内核 + 自包含 WPF 界面。
 
-**[下载最新版](https://github.com/xzb2027/jianya/releases/latest)** · 安装包 `Jianya_v2027.1.2-rc1_Setup.exe` / 绿色版 `Jianya_v2027.1.2-rc1_Portable.zip`
+**[下载发布版](https://github.com/xzb2027/jianya/releases)** · 安装包 `Jianya_v2027.1.2-rc1_Setup.exe` / 绿色版 `Jianya_v2027.1.2-rc1_Portable.zip`
 
 - **平台**：Windows 10/11 x64
 - **Windows 签名**：当前 Windows 产物未做 Authenticode 代码签名，SmartScreen 可能提示未知发布者。
@@ -28,7 +28,7 @@
 
 ## 快速开始
 
-1. 在 [Releases](https://github.com/xzb2027/jianya/releases/latest) 下载安装包或绿色版。
+1. 在 [Releases](https://github.com/xzb2027/jianya/releases) 下载安装包或绿色版。
 2. 安装版按向导安装；绿色版解压后直接运行 `简压.exe`。
 3. 拖入压缩包，或通过资源管理器右键使用；可在设置里启用右键菜单和文件关联。
 
@@ -65,7 +65,7 @@ pwsh -ExecutionPolicy Bypass -File .\build.ps1 -RunSmoke -WithInstaller
 
 | 测试项 | 结果 | 说明 |
 | --- | --- | --- |
-| 冒烟测试 | 86 / 86 通过 | 主流程及第 24 轮新增/回归项 + 第 25 轮新增 3 项（OpenTempStore 临时目录、目标目录自身 junction、大小写冲突路径） |
+| 冒烟测试 | 84 / 84 通过（第 25 轮基线） | 主流程及第 24 轮新增/回归项 + 第 25 轮新增 3 项（OpenTempStore 临时目录、目标目录自身 junction、大小写冲突路径）；第 27 轮新增 2 项默认输出目录断言，已随本版编译并在核心库验证 |
 | 压力测试 | 20 / 20 通过 | 20k 小文件、512MB 大文件、长时间循环等 |
 | 云主机破坏性测试 | 7 / 7 通过 | Linux 云主机隔离环境；受平台限制，Windows 专属原生破坏场景（7z.dll/WPF 进程级破坏、>4GB ZIP64 等）不在该轮范围内 |
 
