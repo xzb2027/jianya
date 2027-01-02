@@ -6,7 +6,7 @@
     <UseWPF>true</UseWPF>
     <RootNamespace>JianYa.App</RootNamespace>
     <AssemblyName>简压</AssemblyName>
-    <Version>2027.1.2-rc1</Version>
+    <Version>2027.1.2-rc2</Version>
     <FileVersion>2027.1.2.0</FileVersion>
     <AssemblyVersion>2027.1.2.0</AssemblyVersion>
     <Nullable>enable</Nullable>
