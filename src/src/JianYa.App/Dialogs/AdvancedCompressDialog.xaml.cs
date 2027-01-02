@@ -428,7 +428,7 @@ public partial class AdvancedCompressDialog : Window
 
         if (File.Exists(outputPath))
         {
-            var confirm = MessageBox.Show(this, "目标位置已存在同名文件：\n" + outputPath + "\n\n要覆盖它吗？\n（新压缩包成功生成后才会替换原文件，中途取消或失败不会破坏它。）", "简压",
+            var confirm = Services.DialogHost.Ask(this, "目标位置已存在同名文件：\n" + outputPath + "\n\n要覆盖它吗？\n（新压缩包成功生成后才会替换原文件，中途取消或失败不会破坏它。）",
                 MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (confirm != MessageBoxResult.Yes) return;
         }

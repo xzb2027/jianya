@@ -333,7 +333,7 @@ public partial class ProgressDialog : Window
     private void RequestCancelWithConfirm()
     {
         if (OperationStateMachine.IsTerminal(_job.State)) return;
-        var result = MessageBox.Show(this, "确定要取消当前操作吗？", "简压", MessageBoxButton.YesNo, MessageBoxImage.Question);
+        var result = Services.DialogHost.Ask(this, "确定要取消当前操作吗？", MessageBoxButton.YesNo, MessageBoxImage.Question);
         if (result != MessageBoxResult.Yes) return;
         _job.RequestCancel();
         PauseButton.IsEnabled = false;

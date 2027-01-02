@@ -136,10 +136,10 @@ public partial class MainWindow : Window
     {
         string full;
         try { full = Path.GetFullPath(path); }
-        catch { MessageBox.Show(this, "压缩包路径无效。", "简压", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
+        catch { DialogHost.ShowMessage(this, "压缩包路径无效。", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
         if (!File.Exists(full))
         {
-            MessageBox.Show(this, "找不到文件：" + full, "简压", MessageBoxButton.OK, MessageBoxImage.Warning);
+            DialogHost.ShowMessage(this, "找不到文件：" + full, MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
@@ -166,18 +166,18 @@ public partial class MainWindow : Window
             }
             catch (JianYaException ex)
             {
-                MessageBox.Show(this, "无法打开压缩包：" + ex.Message, "简压", MessageBoxButton.OK, MessageBoxImage.Error);
+                DialogHost.ShowMessage(this, DialogHost.FormatOpenArchiveError(ex.Message), MessageBoxButton.OK, MessageBoxImage.Error);
                 StatusText.Text = "打开失败";
                 return;
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, "无法打开压缩包：" + ex.Message, "简压", MessageBoxButton.OK, MessageBoxImage.Error);
+                DialogHost.ShowMessage(this, DialogHost.FormatOpenArchiveError(ex.Message), MessageBoxButton.OK, MessageBoxImage.Error);
                 StatusText.Text = "打开失败";
                 return;
             }
         }
-        MessageBox.Show(this, "密码连续错误，已放弃打开。", "简压", MessageBoxButton.OK, MessageBoxImage.Warning);
+        DialogHost.ShowMessage(this, "密码连续错误，已放弃打开。", MessageBoxButton.OK, MessageBoxImage.Warning);
         StatusText.Text = "打开失败";
     }
 

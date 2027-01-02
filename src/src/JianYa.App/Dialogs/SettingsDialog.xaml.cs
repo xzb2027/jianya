@@ -243,7 +243,7 @@ public partial class SettingsDialog : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, "保存设置失败：" + ex.Message, "简压", MessageBoxButton.OK, MessageBoxImage.Error);
+            Services.DialogHost.ShowMessage(this, "保存设置失败：" + ex.Message, MessageBoxButton.OK, MessageBoxImage.Error);
             return;
         }
 
@@ -256,12 +256,12 @@ public partial class SettingsDialog : Window
             IReadOnlyList<string> blocked = FileAssociationService.LastUserChoiceBlocked;
             if (blocked.Count > 0)
             {
-                MessageBox.Show(this,
+                Services.DialogHost.ShowMessage(this,
                     "设置已保存。以下扩展名被 Windows「默认应用」锁定，资源管理器可能仍显示旧图标或旧关联：" +
                     Environment.NewLine + string.Join("、", blocked.Select(x => "." + x)) + Environment.NewLine + Environment.NewLine +
                     "Windows 不允许程序直接修改默认应用。请点「确定」打开系统「默认应用」设置，把对应扩展名改为「简压」；" +
                     "之后也可随时在设置 → 文件关联里点「打开系统默认应用设置」。",
-                    "简压", MessageBoxButton.OK, MessageBoxImage.Information);
+                    MessageBoxButton.OK, MessageBoxImage.Information);
                 FileAssociationService.OpenDefaultAppsSettings();
             }
         }

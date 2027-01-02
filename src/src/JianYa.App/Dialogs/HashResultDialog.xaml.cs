@@ -70,12 +70,12 @@ public partial class HashResultDialog : Window
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, "复制到剪贴板失败：" + ex.Message + "\n可以手动选中上方文本复制。", "简压",
+                Services.DialogHost.ShowMessage(this, "复制到剪贴板失败：" + ex.Message + "\n可以手动选中上方文本复制。",
                     MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
         }
-        MessageBox.Show(this, "复制到剪贴板失败：剪贴板正被其他程序占用，请稍后重试或手动选中复制。", "简压",
+        Services.DialogHost.ShowMessage(this, "复制到剪贴板失败：剪贴板正被其他程序占用，请稍后重试或手动选中复制。",
             MessageBoxButton.OK, MessageBoxImage.Warning);
     }
 

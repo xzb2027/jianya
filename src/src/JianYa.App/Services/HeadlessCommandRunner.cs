@@ -226,7 +226,7 @@ internal sealed class HeadlessCommandRunner
             }
             catch (Exception ex)
             {
-                DialogHost.ShowMessage(null, "无法打开压缩包：" + ex.Message, MessageBoxButton.OK, MessageBoxImage.Error);
+                DialogHost.ShowMessage(null, DialogHost.FormatOpenArchiveError(ex.Message), MessageBoxButton.OK, MessageBoxImage.Error);
                 return null;
             }
         }

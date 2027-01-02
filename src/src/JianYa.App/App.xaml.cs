@@ -63,11 +63,11 @@ public partial class App : Application
         }
         catch (Exception ex)
         {
-            MessageBox.Show(
+            DialogHost.ShowMessage(
+                null,
                 "无法启动简压：" + ex.Message + Environment.NewLine + Environment.NewLine +
                 "请确认 7z.dll 与 JianYa.Native.dll 都位于程序目录：" + Environment.NewLine +
                 AppContext.BaseDirectory,
-                "简压",
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
             Shutdown(1);
@@ -220,7 +220,7 @@ public partial class App : Application
             Shutdown(1);
             return;
         }
-        MessageBox.Show("发生未处理的错误：" + e.Exception.Message, "简压", MessageBoxButton.OK, MessageBoxImage.Error);
+        DialogHost.ShowMessage(null, "发生未处理的错误：" + e.Exception.Message, MessageBoxButton.OK, MessageBoxImage.Error);
         e.Handled = true;
     }
 }

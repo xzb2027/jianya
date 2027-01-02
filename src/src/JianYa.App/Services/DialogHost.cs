@@ -1,4 +1,6 @@
+using System;
 using System.Windows;
+using JianYa.App.Dialogs;
 
 namespace JianYa.App.Services;
 
@@ -24,22 +26,13 @@ internal static class DialogHost
 
     public static void ShowMessage(Window? owner, string text, MessageBoxButton button = MessageBoxButton.OK,
         MessageBoxImage image = MessageBoxImage.None)
-    {
-        if (owner != null && owner.IsVisible)
-        {
-            MessageBox.Show(owner, text, "简压", button, image);
-        }
-        else
-        {
-            MessageBox.Show(text, "简压", button, image);
-        }
-    }
+        => MessageBoxDialog.Show(owner, text, "简压", button, image);
 
     public static MessageBoxResult Ask(Window? owner, string text, MessageBoxButton button = MessageBoxButton.YesNo,
         MessageBoxImage image = MessageBoxImage.Question)
-    {
-        return owner != null && owner.IsVisible
-            ? MessageBox.Show(owner, text, "简压", button, image)
-            : MessageBox.Show(text, "简压", button, image);
-    }
+        => MessageBoxDialog.Show(owner, text, "简压", button, image);
+
+    /// <summary>原生引擎的“无法打开”错误本身已带「无法打开：」前缀，避免再套一层「无法打开压缩包：」。</summary>
+    public static string FormatOpenArchiveError(string message)
+        => message.StartsWith("无法打开", StringComparison.Ordinal) ? message : "无法打开压缩包：" + message;
 }
