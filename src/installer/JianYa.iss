@@ -44,7 +44,7 @@ RestartApplications=no
 SetupLogging=yes
 VersionInfoVersion=2027.1.2.0
 VersionInfoProductName={#MyAppName}
-VersionInfoProductVersion={#MyAppVersion}
+VersionInfoProductVersion=2027.1.2.0
 VersionInfoDescription={#MyAppName} 安装程序
 
 [Languages]
